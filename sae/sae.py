@@ -1,6 +1,6 @@
 from classes.pilefile import *
 import tkinter as tk
-
+import random
 class Labyrinthe:
     """Modélise un labyrinthe sous forme de grille 2D et permet sa résolution."""
     def __init__(self, modele):
@@ -133,6 +133,48 @@ class Labyrinthe:
                 grille_copie[ligne][colonne] = symbole        
         for ligne in grille_copie:
             print(" ".join(ligne))
+            
+    def generer_labyrinthe(self, ligne = 15, colonne = 15):
+        nv_lab = [['#' for _ in range(colonne)] for _ in range(ligne)]
+        
+        depart = (1, 1)
+        nv_lab[1][1] = '.'
+        visites = [depart]
+        p = Pile()
+        p.empiler(depart)
+
+        directions = [(-2, 0), (2, 0), (0, -2), (0, 2)]
+
+        # 3. Exploration avec retour arrière via la Pile
+        while not p.est_vide():
+            l, c = p.sommet()  # On regarde le sommet sans dépiler tout de suite
+            voisins = []
+            for dl, dc in directions:
+                nl, nc = l + dl, c + dc
+                if 1 <= nl < ligne - 1 and 1 <= nc < colonne - 1 and (nl, nc) not in visites:
+                    voisins.append((nl, nc, dl // 2, dc // 2))
+
+            if voisins:
+                # Choisir aléatoirement un voisin non visité et ouvrir le mur intermédiaire
+                nl, nc, mur_dl, mur_dc = random.choice(voisins)
+                nv_lab[l + mur_dl][c + mur_dc] = '.'
+                nv_lab[nl][nc] = '.'
+                visites.append((nl, nc))
+                p.empiler((nl, nc))
+            else:
+                # Aucun voisin disponible : retour en arrière
+                p.depiler()
+
+        # 4. Placer l'entrée et la sortie
+        cases_libres = [(i, j) for i in range(ligne) for j in range(colonne) if nv_lab[i][j] == '.']
+        entree, sortie = random.sample(cases_libres, 2)
+        while abs(entree[0] - sortie[0]) + abs(entree[1] - sortie[1]) < (ligne + colonne) // 2:
+            entree, sortie = random.sample(cases_libres, 2)
+
+        nv_lab[entree[0]][entree[1]] = 'S'
+        nv_lab[sortie[0]][sortie[1]] = 'E'
+
+        return Labyrinthe(nv_lab)
         
         
 class Interface:
@@ -156,12 +198,23 @@ class Interface:
         self.canvas = tk.Canvas(self.fenetre, width=350, height=350, bg="white")
         self.canvas.pack(padx=10, pady=10)
         
+        #L'utilisateur, pour le nouveau lab, entre le nombre de lignes et colonnes qu'il souhaite
+        tk.Label(cadre_boutons, text="Lignes :").pack(side=tk.LEFT, padx=2)
+        self.entry_lignes = tk.Entry(cadre_boutons, width=4)
+        self.entry_lignes.insert(0, "15")  # Valeur par défaut
+        self.entry_lignes.pack(side=tk.LEFT, padx=2)
+        tk.Label(cadre_boutons, text="Colonnes :").pack(side=tk.LEFT, padx=2)
+        self.entry_colonnes = tk.Entry(cadre_boutons, width=4)
+        self.entry_colonnes.insert(0, "15")  # Valeur par défaut
+        self.entry_colonnes.pack(side=tk.LEFT, padx=5)
+        
         self.taille_case = 30
         self.lab = self.labyrinthe[self.index_lab]
         self.dessiner_grille()
         
     def dessiner_grille(self, visites=None, chemin=None):
         self.canvas.delete("all")
+        self.taille_case = min(30, 600 // max(self.lab.lignes, self.lab.colonnes))
         largeur = self.lab.colonnes * self.taille_case
         hauteur = self.lab.lignes * self.taille_case
         self.canvas.config(width=largeur, height=hauteur)
@@ -193,12 +246,6 @@ class Interface:
         self.dessiner_grille()
         self.label_info.config(text="Affichage effacé.")
         
-    def nouveau_labyrinthe(self):
-        self.index_lab = (self.index_lab + 1) % len(self.labyrinthe)
-        self.lab = self.labyrinthe[self.index_lab]
-        self.dessiner_grille()
-        self.label_info.config(text=f"Labyrinthe {self.index_lab + 1} affiché.")
-        
     def resoudre_bfs(self):
         trouve, chemin, nb_visites, visites = self.lab.res_bfs()
         if trouve:
@@ -216,86 +263,32 @@ class Interface:
         else:
             self.dessiner_grille(visites=visites)
             self.label_info.config(text=f"DFS : Aucune solution... Cases explorées : {nb_visites}")
-    
-#Test
+            
+    def nouveau_labyrinthe(self):
+        try:
+            l = int(self.entry_lignes.get())
+            c = int(self.entry_colonnes.get())
+        except ValueError:
+            self.label_info.config(text="Erreur : entrez des nombres entiers.")
+            return
 
-#1. Labyrinthe simple
-lab1 = Labyrinthe([
-    ['S', '.', '#'],
-    ['#', '.', '.'],
-    ['#', '#', 'E']
-])
-print("Test 1 : DFS :", lab1.res_dfs())
-print("Test 1 : BFS :", lab1.res_bfs())
+        if l < 5 or c < 5:
+            self.label_info.config(text="Erreur : dimensions minimales 5x5.")
+            return
 
-#2. Labyrinthe avec boucle (BFS doit trouver un chemin plus court que DFS)
-lab2 = Labyrinthe([
-    ['S', '.', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '#', '#', '#', '.'],
-    ['.', '#', '.', '.', '.', '.', '.'],
-    ['.', '#', '.', '#', '#', '#', '#'],
-    ['.', '#', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '#', '#', '#', '.'],
-    ['.', '.', '.', '.', '.', '.', 'E']
-])
-print("Test 2 : Taille DFS :", len(lab2.res_dfs()[1]))
-print("Test 2 : Taille BFS :", len(lab2.res_bfs()[1]))
+        # Ajustement automatique si pair (ex: 10 -> 11)
+        if l % 2 == 0:
+            l += 1
+        if c % 2 == 0:
+            c += 1
 
-#3. Labyrinthe impossible (doit afficher False)
-lab3 = Labyrinthe([
-    ['S', '.', '#'],
-    ['.', '#', '#'],
-    ['#', '#', 'E']
-])
-print("Test 3 : DFS :", lab3.res_dfs())
-print("Test 3 : BFS :", lab3.res_bfs())
+        self.lab = self.lab.generer_labyrinthe(l, c)
+        self.dessiner_grille()
+        self.label_info.config(text=f"Labyrinthe généré ({l}x{c}).")
 
-# 4. Grand labyrinthe ouvert 12x15 (montre très bien la différence entre DFS qui serpente et BFS qui s'étale)
-lab4 = Labyrinthe([
-    ['S', '.', '.', '.', '#', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '.', '#', '.', '#', '#', '#', '#', '#', '.', '#', '#', '.'],
-    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '#', '.', '.', '.', '.'],
-    ['#', '#', '#', '.', '#', '#', '#', '#', '#', '.', '#', '#', '#', '#', '.'],
-    ['.', '.', '.', '.', '.', '.', '.', '.', '#', '.', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '#', '#', '#', '#', '.', '#', '#', '#', '#', '#', '#', '.'],
-    ['.', '.', '.', '.', '.', '.', '#', '.', '.', '.', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '#', '#', '.', '#', '#', '#', '#', '#', '.', '#', '#', '#'],
-    ['.', '.', '.', '.', '#', '.', '.', '.', '.', '.', '#', '.', '.', '.', '.'],
-    ['#', '#', '#', '.', '#', '#', '#', '#', '#', '.', '#', '#', '#', '.', '.'],
-    ['.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '#', '.', 'E']
-])
 
-# 5. Labyrinthe 10x10 avec de nombreux culs-de-sac
-lab5 = Labyrinthe([
-    ['S', '.', '#', '.', '.', '.', '#', '.', '.', '.'],
-    ['#', '.', '#', '.', '#', '.', '#', '.', '#', '.'],
-    ['.', '.', '.', '.', '#', '.', '.', '.', '#', '.'],
-    ['.', '#', '#', '#', '#', '#', '#', '.', '#', '.'],
-    ['.', '.', '.', '.', '.', '.', '#', '.', '.', '.'],
-    ['#', '#', '#', '#', '#', '.', '#', '#', '#', '#'],
-    ['.', '.', '.', '.', '#', '.', '.', '.', '.', '.'],
-    ['.', '#', '#', '.', '#', '#', '#', '#', '#', '.'],
-    ['.', '#', '.', '.', '.', '.', '.', '.', '#', '.'],
-    ['.', '#', '.', '#', '#', '#', '#', '.', '.', 'E']
-])
-
-# 6. Grand labyrinthe impossible (chemin bloqué juste avant la sortie)
-lab6 = Labyrinthe([
-    ['S', '.', '.', '#', '.', '.', '.', '.'],
-    ['#', '#', '.', '#', '.', '#', '#', '.'],
-    ['.', '.', '.', '.', '.', '#', '.', '.'],
-    ['.', '#', '#', '#', '#', '#', '.', '#'],
-    ['.', '.', '.', '.', '.', '.', '.', '#'],
-    ['#', '#', '#', '#', '.', '#', '#', '#'],
-    ['.', '.', '.', '.', '.', '#', '#', 'E']
-])
-
-#4. Labyrinthe invalide
-#Labyrinthe([['.', '.', 'E']])  #Sans S
-#Labyrinthe([['S', '.', '.']])  #Sans E
-#Labyrinthe([['S', '.'], ['E']]) #Pas rectangulaire
-
-racine = tk.Tk()
-app = Interface(racine, [lab1, lab2, lab3, lab4, lab5, lab6])
-racine.mainloop()
+if __name__ == "__main__":
+    # Tes labyrinthes lab1..lab6 ici
+    racine = tk.Tk()
+    app = Interface(racine, [lab1, lab2, lab3, lab4, lab5, lab6])
+    racine.mainloop()
