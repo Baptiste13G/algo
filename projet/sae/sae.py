@@ -135,6 +135,9 @@ class Labyrinthe:
             print(" ".join(ligne))
             
     def generer_labyrinthe(self, ligne = 15, colonne = 15):
+        """
+        génère un labyrinthe de taille donnée, de base 15*15
+        """
         nv_lab = [['#' for _ in range(colonne)] for _ in range(ligne)]
         
         depart = (1, 1)
@@ -142,9 +145,7 @@ class Labyrinthe:
         visites = [depart]
         p = Pile()
         p.empiler(depart)
-
         directions = [(-2, 0), (2, 0), (0, -2), (0, 2)]
-
         # 3. Exploration avec retour arrière via la Pile
         while not p.est_vide():
             l, c = p.sommet()  # On regarde le sommet sans dépiler tout de suite
@@ -153,7 +154,6 @@ class Labyrinthe:
                 nl, nc = l + dl, c + dc
                 if 1 <= nl < ligne - 1 and 1 <= nc < colonne - 1 and (nl, nc) not in visites:
                     voisins.append((nl, nc, dl // 2, dc // 2))
-
             if voisins:
                 # Choisir aléatoirement un voisin non visité et ouvrir le mur intermédiaire
                 nl, nc, mur_dl, mur_dc = random.choice(voisins)
@@ -164,20 +164,20 @@ class Labyrinthe:
             else:
                 # Aucun voisin disponible : retour en arrière
                 p.depiler()
-
         # 4. Placer l'entrée et la sortie
         cases_libres = [(i, j) for i in range(ligne) for j in range(colonne) if nv_lab[i][j] == '.']
         entree, sortie = random.sample(cases_libres, 2)
         while abs(entree[0] - sortie[0]) + abs(entree[1] - sortie[1]) < (ligne + colonne) // 2:
             entree, sortie = random.sample(cases_libres, 2)
-
         nv_lab[entree[0]][entree[1]] = 'S'
         nv_lab[sortie[0]][sortie[1]] = 'E'
-
         return Labyrinthe(nv_lab)
         
         
 class Interface:
+    """ 
+    Fournit l'interface Tkinter, une fenêtre s'ouvre avec le lab etc.
+    """
     def __init__(self, fenetre, labyrinthes):
         self.fenetre = fenetre
         self.fenetre.title("SAE Labyrinthe")
@@ -187,11 +187,12 @@ class Interface:
         cadre_boutons = tk.Frame(self.fenetre)
         cadre_boutons.pack(pady=10)
         
+        """Mise en place des boutons de base, rattachés aux fonctions prévues pour."""
         tk.Button(cadre_boutons, text="Nouveau labyrinthe", command=self.nouveau_labyrinthe).pack(side=tk.LEFT, padx=5)
         tk.Button(cadre_boutons, text="Résoudre DFS", command=self.resoudre_dfs).pack(side=tk.LEFT, padx=5)
         tk.Button(cadre_boutons, text="Résoudre BFS", command=self.resoudre_bfs).pack(side=tk.LEFT, padx=5)
         tk.Button(cadre_boutons, text="Effacer", command=self.effacer).pack(side=tk.LEFT, padx=5)
-
+        tk.Button(cadre_boutons, text="Labyrinthe suivant", command=self.labyrinthe_suivant).pack(side=tk.LEFT, padx=5) 
         self.label_info = tk.Label(self.fenetre, text="Prêt.")
         self.label_info.pack(pady=5)
 
@@ -213,6 +214,8 @@ class Interface:
         self.dessiner_grille()
         
     def dessiner_grille(self, visites=None, chemin=None):
+        """Dessine la grille avec un code couleur cohérent, bleu foncé murs, Vert la sortie, rouge l'entrée, jaune si le 
+        chemin est troué, bleu clair les cases explorées sinon blanches"""
         self.canvas.delete("all")
         self.taille_case = min(30, 600 // max(self.lab.lignes, self.lab.colonnes))
         largeur = self.lab.colonnes * self.taille_case
@@ -243,10 +246,12 @@ class Interface:
                 self.canvas.create_rectangle(x1, y1, x2, y2, fill=couleur, outline="gray") 
         
     def effacer(self):
+        """Efface les cases explorer et le chemin s'il y en a un"""
         self.dessiner_grille()
         self.label_info.config(text="Affichage effacé.")
         
     def resoudre_bfs(self):
+        """permet de résoudre le chemin en utilisant le parcours en largeur"""
         trouve, chemin, nb_visites, visites = self.lab.res_bfs()
         if trouve:
             self.dessiner_grille(visites=visites, chemin=chemin)
@@ -256,6 +261,7 @@ class Interface:
             self.label_info.config(text=f"BFS : Aucune solution. Cases explorées : {nb_visites}")
             
     def resoudre_dfs(self):
+        """permet de résoudre le chemin en utilisant le parcours en profondeur"""
         trouve, chemin, nb_visites, visites = self.lab.res_dfs()
         if trouve:
             self.dessiner_grille(visites=visites, chemin=chemin)
@@ -265,6 +271,7 @@ class Interface:
             self.label_info.config(text=f"DFS : Aucune solution... Cases explorées : {nb_visites}")
             
     def nouveau_labyrinthe(self):
+        """Génère un nouvau labyrinthe aléatoire avec les mesures données par l'utilisateur"""
         try:
             l = int(self.entry_lignes.get())
             c = int(self.entry_colonnes.get())
@@ -285,10 +292,16 @@ class Interface:
         self.lab = self.lab.generer_labyrinthe(l, c)
         self.dessiner_grille()
         self.label_info.config(text=f"Labyrinthe généré ({l}x{c}).")
-
+        
+    def labyrinthe_suivant(self):
+        """Passe au labyrinthe de test suivant dans la liste."""
+        self.index_lab = (self.index_lab + 1) % len(self.labyrinthe)
+        self.lab = self.labyrinthe[self.index_lab]
+        self.dessiner_grille()
+        self.label_info.config(text=f"Labyrinthe test {self.index_lab + 1}/{len(self.labyrinthe)}")
 
 if __name__ == "__main__":
-    # Tes labyrinthes lab1..lab6 ici
+    """Lance la fenêtre"""
     racine = tk.Tk()
-    app = Interface(racine, [lab1, lab2, lab3, lab4, lab5, lab6])
+    app = Interface(racine, [l1, l2, l3, l4])
     racine.mainloop()

@@ -1,7 +1,7 @@
 import time
 from sae.sae import Labyrinthe  # Adapte en "from sae.sae import Labyrinthe" si besoin
 
-def verifier_validite_chemin(lab, chemin):
+def chemin_valide(lab, chemin):
     """Vérifie qu'un chemin commence en S, finit en E et ne traverse aucun mur."""
     assert len(chemin) > 0, "Le chemin ne doit pas être vide"
     assert chemin[0] == lab.entree, "Le chemin doit commencer à l'entrée S"
@@ -59,8 +59,8 @@ def lancer_tests():
     trouve_bfs, chemin_bfs, vis_bfs, _ = lab_boucle.res_bfs()
 
     assert trouve_dfs is True and trouve_bfs is True
-    verifier_validite_chemin(lab_boucle, chemin_dfs)
-    verifier_validite_chemin(lab_boucle, chemin_bfs)
+    chemin_valide(lab_boucle, chemin_dfs)
+    chemin_valide(lab_boucle, chemin_bfs)
     # Propriété fondamentale : BFS trouve toujours un chemin plus court ou égal à DFS
     assert len(chemin_bfs) <= len(chemin_dfs), "BFS doit trouver un chemin <= DFS"
     print(f"[OK] Résolution avec boucles (BFS={len(chemin_bfs)} cases <= DFS={len(chemin_dfs)} cases)")
@@ -82,8 +82,8 @@ def lancer_tests():
         ok_dfs, ch_dfs, _, _ = lab_gen.res_dfs()
         ok_bfs, ch_bfs, _, _ = lab_gen.res_bfs()
         assert ok_dfs and ok_bfs, "Un labyrinthe généré doit toujours avoir une solution"
-        verifier_validite_chemin(lab_gen, ch_dfs)
-        verifier_validite_chemin(lab_gen, ch_bfs)
+        chemin_valide(lab_gen, ch_dfs)
+        chemin_valide(lab_gen, ch_bfs)
         # Dans un labyrinthe parfait (sans boucle), le chemin est unique : longueur identique
         assert len(ch_dfs) == len(ch_bfs)
     print("[OK] Génération aléatoire (10 labyrinthes générés et résolus avec succès)")
